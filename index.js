@@ -9,6 +9,44 @@ app.use(cors());
 app.use(express.json());
 
 
+//Firebase JWT verification middleware
+const admin = require("firebase-admin");
+
+const serviceAccount = require("./firebaseToken.json");
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+
+// Middleware to verify Firebase JWT
+const verifyFirebaseToken = async (req, res, next) => {
+  try {
+    const authHeader = req.headers?.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ error: 'No token provided' });
+    }
+
+    const token = authHeader.split(' ')[1];
+    const decodedToken = await admin.auth().verifyIdToken(token);
+
+    if (!decodedToken) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+
+    console.log("✅ Verified decodedToken:", decodedToken);
+
+    // optionally attach to req.user
+    req.user = decodedToken;
+
+    next();
+  } catch (error) {
+    console.error("❌ Token verification error:", error);
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+};
+
+
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(process.env.MONGODB_URI, {
   serverApi: {
@@ -86,6 +124,26 @@ app.get("/volunteer-need-post", async (req, res) => {
         });
     }
 });
+app.get("/volunteer-posts", async (req, res) => {
+    try {
+        const volunteerNeedPosts = await volunteerPostCollection
+            .find()
+            .sort({ deadline: 1 }) // 1 for ascending order (earliest first)
+            .toArray();         
+        res.status(200).json({
+            success: true,
+            count: volunteerNeedPosts.length,
+            data: volunteerNeedPosts
+        });
+    }
+    catch (error) {
+        console.error("Error fetching volunteer posts:", error);
+        res.status(500).json({
+            success: false,
+            error: "Internal server error"
+        });
+    }
+});
 
 } catch (error) {
     console.error("MongoDB connection error:", error);
@@ -96,7 +154,8 @@ app.get("/volunteer-need-post", async (req, res) => {
 }
 run().catch(console.dir);
 
-app.get("/",(req,res)=>{
+app.get("/",verifyFirebaseToken,async(req,res)=>{
+    console.log("🚀 ~ app.get ~ req.user:", req.user);
     res.send("Welcome To VolunTree");
 });
 app.listen(port,()=>{
