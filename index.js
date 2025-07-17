@@ -156,6 +156,58 @@ async function run() {
         res.send(post);
     })
 
+    //Get Posts by Id My posts
+    app.get('/my-volunteer-posts/:email',async(req,res)=>{
+        const email = req.params.email;
+        const filter = {
+            organizerEmail: email
+        };
+        const posts = await volunteerPostCollection.find(filter).toArray();
+        res.send(posts);
+
+    })
+
+// ✅ UPDATE volunteer post by ID
+    app.put('/volunteer-need-post/:id', async (req, res) => {
+    try {
+        const id = req.params.id;
+
+        if (!ObjectId.isValid(id)) {
+        return res.status(400).json({ success: false, error: 'Invalid ID format' });
+        }
+
+        const updateFields = req.body;
+
+        const filter = { _id: new ObjectId(id) };
+        const updateDoc = { $set: updateFields };
+
+        const result = await volunteerPostCollection.updateOne(filter, updateDoc);
+
+        if (result.matchedCount === 0) {
+        return res.status(404).json({ success: false, error: 'Post not found' });
+        }
+
+        res.status(200).json({
+        success: true,
+        message: 'Volunteer post updated successfully',
+        modifiedCount: result.modifiedCount
+        });
+
+    } catch (error) {
+        console.error('Error updating volunteer post:', error);
+        res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+    });
+
+
+    // Delete my posts
+    app.delete('/volunteer-need-post/:id',async(req,res)=>{
+        const id = req.params.id;
+        const query = {_id: new ObjectId(id)};
+        const result = await volunteerPostCollection.deleteOne(query);
+        res.send(result);
+    })
+
   } catch (error) {
     console.error("MongoDB connection error:", error);
     process.exit(1); // Exit the process if can't connect to DB
