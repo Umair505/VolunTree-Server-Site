@@ -173,12 +173,7 @@ async function run() {
     })
 
 // ✅ UPDATE volunteer post by ID
-    app.put('/volunteer-need-post/:id',verifyFirebaseToken, async (req, res) => {
-      const email = req.params.email;
-        const decodedEmail = req.tokenEmail;
-        if (email !== decodedEmail) {
-            return res.status(403).json({ error: "Forbidden: You can only access your own posts" });
-        }
+    app.put('/volunteer-need-post/:id', async (req, res) => {
     try {
         const id = req.params.id;
 
@@ -297,6 +292,23 @@ async function run() {
             res.status(500).json({ error: "Internal server error" });
         }
     });
+
+    // Withdraw  my volunteer request
+    app.delete('/volunteer-requests/:id', async (req, res) => {
+        try {
+            const id = req.params.id;
+            const result = await volunteerRequestsCollection.deleteOne({ _id: new ObjectId(id) });
+            if (result.deletedCount === 0) {
+                return res.status(404).json({ error: "Request not found" });
+            }
+            res.status(200).json({ success: true, message: "Request withdrawn successfully" });
+        } catch (error) {
+            console.error("Error withdrawing volunteer request:", error);
+            res.status(500).json({ error: "Internal server error" });
+        }
+    });
+
+
 
   } catch (error) {
     console.error("MongoDB connection error:", error);
