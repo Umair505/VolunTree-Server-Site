@@ -224,7 +224,6 @@ async function run() {
             const email = req.params.email;
             const decodedEmail = req.tokenEmail;
 
-            console.log("🚀 ~ requestData:", requestData,email,decodedEmail);
             if (email !== decodedEmail) {
                 return res.status(403).json({ error: "Forbidden: You can only access your own posts" });
             }
@@ -281,11 +280,17 @@ async function run() {
         }
     });
 
-    // Get volunteer requests for a specific post
-    app.get('/volunteer-requests/:postId', async (req, res) => {
+    // Get volunteer requests for a specific email
+    app.get('/volunteer-requests/:email',verifyFirebaseToken, async (req, res) => {
+            const email = req.params.email;
+            const decodedEmail = req.tokenEmail;
+
+            if (email !== decodedEmail) {
+                return res.status(403).json({ error: "Forbidden: You can only access your own posts" });
+            }
         try {
-            const postId = req.params.postId;
-            const requests = await volunteerRequestsCollection.find({ postId }).toArray();
+            const email = req.params.email;
+            const requests = await volunteerRequestsCollection.find({ volunteerEmail: email }).toArray();
             res.status(200).json(requests);
         } catch (error) {
             console.error("Error fetching volunteer requests:", error);
