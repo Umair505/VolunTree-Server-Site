@@ -35,7 +35,7 @@ const verifyFirebaseToken = async (req, res, next) => {
     console.log("✅ Verified decodedToken:", decodedToken);
 
     // optionally attach to req.user
-    req.user = decodedToken;
+    req.tokenEmail = decodedToken.email;
 
     next();
   } catch (error) {
@@ -61,7 +61,7 @@ async function run() {
 
     const db = client.db("volunTreeDB");
     const volunteerPostCollection = db.collection("volunteerPost");
-
+    const volunteerRequestsCollection = db.collection('volunteerRequests');
     // Volunteer Need Post
     app.post("/volunteer-need", async (req, res) => {
       try {
@@ -157,8 +157,13 @@ async function run() {
     })
 
     //Get Posts by Id My posts
-    app.get('/my-volunteer-posts/:email',async(req,res)=>{
+    app.get('/my-volunteer-posts/:email',verifyFirebaseToken,async(req,res)=>{
         const email = req.params.email;
+        const decodedEmail = req.tokenEmail;
+        console.log("🚀 ~ email:", email, decodedEmail);
+        if (email !== decodedEmail) {
+            return res.status(403).json({ error: "Forbidden: You can only access your own posts" });
+        }
         const filter = {
             organizerEmail: email
         };
@@ -168,7 +173,12 @@ async function run() {
     })
 
 // ✅ UPDATE volunteer post by ID
-    app.put('/volunteer-need-post/:id', async (req, res) => {
+    app.put('/volunteer-need-post/:id',verifyFirebaseToken, async (req, res) => {
+      const email = req.params.email;
+        const decodedEmail = req.tokenEmail;
+        if (email !== decodedEmail) {
+            return res.status(403).json({ error: "Forbidden: You can only access your own posts" });
+        }
     try {
         const id = req.params.id;
 
@@ -208,6 +218,81 @@ async function run() {
         res.send(result);
     })
 
+    // Create volunteer request
+    app.post('/volunteer-requests/:email',verifyFirebaseToken, async (req, res) => {
+            const requestData = req.body;
+            const email = req.params.email;
+            const decodedEmail = req.tokenEmail;
+
+            console.log("🚀 ~ requestData:", requestData,email,decodedEmail);
+            if (email !== decodedEmail) {
+                return res.status(403).json({ error: "Forbidden: You can only access your own posts" });
+            }
+        try { 
+           
+            // Basic validation
+            if (!requestData.postId || !requestData.volunteerEmail) {
+                return res.status(400).json({ error: "Missing required fields" });
+            }
+
+            // Add timestamp
+            requestData.createdAt = new Date();
+
+            const result = await volunteerRequestsCollection.insertOne(requestData);
+
+            res.status(201).json({
+                success: true,
+                insertedId: result.insertedId,
+                message: "Volunteer request created successfully"
+            });
+        } catch (error) {
+            console.error("Error creating volunteer request:", error);
+            res.status(500).json({ error: "Internal server error" });
+        }
+    });
+
+    // Decrement volunteers needed count
+    app.patch('/volunteer-need-post/:id/decrement-volunteers', async (req, res) => {
+        try {
+            const id = req.params.id;
+
+            if (!ObjectId.isValid(id)) {
+                return res.status(400).json({ error: "Invalid ID format" });
+            }
+
+            const filter = { _id: new ObjectId(id) };
+            const updateDoc = {
+                $inc: { volunteersNeeded: -1 }
+            };
+
+            const result = await volunteerPostCollection.updateOne(filter, updateDoc);
+
+            if (result.matchedCount === 0) {
+                return res.status(404).json({ error: "Post not found" });
+            }
+
+            res.status(200).json({
+                success: true,
+                message: "Volunteer count decremented successfully"
+            });
+        } catch (error) {
+            console.error("Error decrementing volunteer count:", error);
+            res.status(500).json({ error: "Internal server error" });
+        }
+    });
+
+    // Get volunteer requests for a specific post
+    app.get('/volunteer-requests/:postId', async (req, res) => {
+        try {
+            const postId = req.params.postId;
+            const requests = await volunteerRequestsCollection.find({ postId }).toArray();
+            res.status(200).json(requests);
+        } catch (error) {
+            console.error("Error fetching volunteer requests:", error);
+            res.status(500).json({ error: "Internal server error" });
+        }
+    });
+
   } catch (error) {
     console.error("MongoDB connection error:", error);
     process.exit(1); // Exit the process if can't connect to DB
@@ -217,7 +302,7 @@ async function run() {
 }
 run().catch(console.dir);
 
-app.get("/", verifyFirebaseToken, async (req, res) => {
+app.get("/", async (req, res) => {
   console.log("🚀 ~ app.get ~ req.user:", req.user);
   res.send("Welcome To VolunTree");
 });
