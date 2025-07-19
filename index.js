@@ -11,7 +11,8 @@ app.use(express.json());
 //Firebase JWT verification middleware
 const admin = require("firebase-admin");
 
-const serviceAccount = require("./firebaseToken.json");
+const decoded = Buffer.from(process.env.FIREBASE_SERVICE_ACCOUNT_KEY, 'base64').toString('utf8');
+const serviceAccount = JSON.parse(decoded);
 
 admin.initializeApp({
   credential: admin.credential.cert(serviceAccount),
@@ -56,8 +57,8 @@ const client = new MongoClient(process.env.MONGODB_URI, {
 async function run() {
   try {
     // Connect the client to the server (should be done once at application startup)
-    await client.connect();
-    console.log("Connected to MongoDB");
+    // await client.connect();
+    // console.log("Connected to MongoDB");
 
     const db = client.db("volunTreeDB");
     const volunteerPostCollection = db.collection("volunteerPost");
