@@ -155,6 +155,31 @@ async function run() {
         }
         res.send(post);
     })
+    // Get Request by PostId
+    app.get("/volunteer-requests-by-post/:postId", async (req, res) => {
+        try {
+            const postId = req.params.postId;
+            const request = await volunteerRequestsCollection.findOne({ postId });
+            
+            if (!request) {
+                return res.status(404).json({ 
+                    success: false,
+                    message: "Request not found" 
+                });
+            }
+            
+            res.status(200).json({ 
+                success: true,
+                data: request 
+            });
+        } catch (error) {
+            console.error("Error fetching volunteer request:", error);
+            res.status(500).json({ 
+                success: false,
+                message: "Internal server error" 
+            });
+        }
+    });
 
     //Get Posts by Id My posts
     app.get('/my-volunteer-posts/:email',verifyFirebaseToken,async(req,res)=>{
